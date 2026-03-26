@@ -6,9 +6,7 @@ export type TextNode = {
 type KataProps<T, Msg> = {
   [K in keyof T as K extends `on${infer Event}`
     ? `on${Capitalize<Event>}`
-    : K]?: K extends `on${string}`
-    ? Msg
-    : T[K]
+    : K]?: K extends `on${string}` ? Msg : T[K];
 }
 
 export type ElementNode<Tag extends keyof HTMLElementTagNameMap, Msg> = {
@@ -18,7 +16,9 @@ export type ElementNode<Tag extends keyof HTMLElementTagNameMap, Msg> = {
   children: VNode<Msg>[]
 }
 
-export type VNode<Msg> = TextNode | ElementNode<keyof HTMLElementTagNameMap, Msg>
+export type VNode<Msg>
+  = | TextNode
+    | ElementNode<keyof HTMLElementTagNameMap, Msg>
 
 export function text(value: string): TextNode {
   return {
@@ -40,30 +40,18 @@ export function h<Tag extends keyof HTMLElementTagNameMap, Msg>(
   }
 }
 
-// TODO: use a script to generate it automatically.
-export const el = {
-  div: <Msg>(
-    props: KataProps<HTMLElementTagNameMap["div"], Msg>,
+type Element = {
+  [K in keyof HTMLElementTagNameMap]: <Msg>(
+    props: KataProps<HTMLElementTagNameMap[K], Msg>,
     children: VNode<Msg>[],
-  ) => h<"div", Msg>("div", props, children),
-
-  button: <Msg>(
-    props: KataProps<HTMLElementTagNameMap["button"], Msg>,
-    children: VNode<Msg>[],
-  ) => h<"button", Msg>("button", props, children),
-
-  span: <Msg>(
-    props: KataProps<HTMLElementTagNameMap["span"], Msg>,
-    children: VNode<Msg>[],
-  ) => h<"span", Msg>("span", props, children),
-
-  p: <Msg>(
-    props: KataProps<HTMLElementTagNameMap["p"], Msg>,
-    children: VNode<Msg>[],
-  ) => h<"p", Msg>("p", props, children),
-
-  input: <Msg>(
-    props: KataProps<HTMLElementTagNameMap["input"], Msg>,
-    children: VNode<Msg>[],
-  ) => h<"input", Msg>("input", props, children),
+  ) => ElementNode<K, Msg>;
 }
+
+export const el = new Proxy({} as Element, {
+  get(_target, tag: keyof HTMLElementTagNameMap) {
+    return (<Msg>(
+      props: KataProps<HTMLElementTagNameMap[typeof tag], Msg>,
+      children: VNode<Msg>[],
+    ) => h<typeof tag, Msg>(tag, props, children)) as Element[typeof tag]
+  },
+})
